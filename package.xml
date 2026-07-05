@@ -1,70 +1,119 @@
 <?xml version="1.0"?>
-<package format="2">
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
   <name>predictive_spliner</name>
   <version>0.0.0</version>
-  <description>The predictve spliner planner package</description>
+  <description>The predictive spliner planner package (opponent-aware overtaking via GP-predicted trajectory + Frenet-frame B-spline avoidance)</description>
 
-  <!-- One maintainer tag required, multiple allowed, one person per tag -->
-  <!-- Example:  -->
-  <!-- <maintainer email="jane.doe@example.com">Jane Doe</maintainer> -->
   <maintainer email="bhildisc@ethz.ch">Benedict Hildisch</maintainer>
-
-  <!-- One license tag required, multiple allowed, one license per tag -->
-  <!-- Commonly used license strings: -->
-  <!--   BSD, MIT, Boost Software License, GPLv2, GPLv3, LGPLv2.1, LGPLv3 -->
   <license>TODO</license>
 
+  <!-- ============================================================ -->
+  <!-- Build tooling                                                 -->
+  <!-- ============================================================ -->
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <!-- Installs/exposes Python scripts as ROS2 nodes from an ament_cmake package -->
+  <buildtool_depend>ament_cmake_python</buildtool_depend>
 
-  <!-- Url tags are optional, but multiple are allowed, one per tag -->
-  <!-- Optional attribute type can be: website, bugtracker, or repository -->
-  <!-- Example: -->
-  <!-- <url type="website">http://wiki.ros.org/predictive_spliner</url> -->
+  <!-- rosidl: generates code for our own OTSection/OTSections messages (msg/) -->
+  <build_depend>rosidl_default_generators</build_depend>
+  <exec_depend>rosidl_default_runtime</exec_depend>
+  <member_of_group>rosidl_interface_packages</member_of_group>
+
+  <!-- ============================================================ -->
+  <!-- Message field dependencies (OTSections.msg uses std_msgs/Header) -->
+  <!-- ============================================================ -->
+  <depend>std_msgs</depend>
+
+  <!-- ============================================================ -->
+  <!-- Runtime (node) dependencies -->
+  <!-- ============================================================ -->
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>visualization_msgs</exec_depend>
+
+  <!--
+    CONFIRMED against github.com/ForzaETH/race_stack@ros2-jazzy (fetched directly):
+
+    - f110_msgs: package name UNCHANGED, real ament_cmake package at
+      utilities/libraries/f110_msgs, depends on std_msgs + geometry_msgs.
+      Wpnt/WpntArray/OTWpntArray/Obstacle/ObstacleArray/OpponentTrajectory/
+      OppWpnt all exist with the same field layout as ROS1. Declared below.
+
+    - frenet_conversion: real ament_python package at
+      utilities/libraries/frenet_conversion. IMPORTANT ARCHITECTURE CHANGE:
+      the ROS1 `frenet_conversion.srv` (Glob2FrenetArr/Frenet2GlobArr
+      *services*) and the separate `frenet_converter` library have been
+      MERGED into one in-process Python class:
+      `frenet_conversion.frenet_converter.FrenetConverter` -- confirmed by
+      reading race_stack's own ROS2 `spline_planner` node, which imports it
+      exactly this way. There is no frenet_conversion.srv and no standalone
+      frenet_converter package in ROS2. Step 3 will need to replace
+      predictive-spliner's `rospy.ServiceProxy` frenet calls with direct
+      FrenetConverter method calls -- this is a real behavior/latency change
+      (in-process call vs. service round-trip), not just a rename, flagged
+      for Step 3.
+
+    - frenet_converter: DOES NOT EXIST as its own ROS2 package -- removed
+      (see frenet_conversion note above).
+  -->
+  <exec_depend>f110_msgs</exec_depend>
+  <exec_depend>frenet_conversion</exec_depend>
+
+  <!--
+    RESOLVED (both were confirmed gaps in the ros2-jazzy branch itself, not
+    just missing from this repo -- decisions below, not guessed):
+
+    1. ProjOppTraj / ProjOppPoint -- exist in ROS1 f110_msgs but were NOT
+       carried over to the ros2-jazzy f110_msgs package. DECISION: ported
+       into predictive_spliner/msg/ProjOppTraj.msg and
+       predictive_spliner/msg/ProjOppPoint.msg (generated via this
+       package's own rosidl_generate_interfaces() in CMakeLists.txt) rather
+       than patching the external f110_msgs dependency. Affected nodes
+       (gaussian_process_opp_traj.py, opponent_trajectory.py,
+       predictor_opponent_trajectory.py, sqp_avoidance_node.py) will import
+       these from `predictive_spliner.msg` instead of `f110_msgs.msg` once
+       Step 3 touches them -- flagged here so that import-path change isn't
+       missed later.
+
+    2. ccma (`from ccma import CCMA`) -- confirmed to NOT be vendored code
+       at all: it's a separate public repo (github.com/ForzaETH/ccma),
+       pulled into ROS1 race_stack as a plain git submodule + pip install,
+       with zero ROS dependencies of its own (pure Python, requires
+       matplotlib>=3.4.3 + scipy>=1.9.3, both already satisfied by
+       ros2-jazzy's python_req.txt). DECISION: add the same
+       github.com/ForzaETH/ccma repo as a git submodule in the ROS2
+       workspace (run from the workspace root, not from inside this
+       package):
+         git submodule add https://github.com/ForzaETH/ccma.git <path-of-your-choice>/ccma
+         pip install -e <path-of-your-choice>/ccma --break-system-packages
+       `from ccma import CCMA` then keeps working unchanged -- no code
+       changes needed in predictive_spliner itself. Not a rosdep key, so
+       not expressible as a package.xml <depend> tag; noted here instead.
+  -->
+
+  <!--
+    Non-ROS Python deps -- CONFIRMED against ros2-jazzy's own
+    .install_utils/python_req.txt (installed via pip --break-system-packages
+    on top of the osrf/ros:jazzy-desktop image, i.e. Python 3.12/Ubuntu 24.04):
+    numpy==1.26.4, scipy>=1.7.3, matplotlib~=3.5.1, scikit-learn (unpinned).
+    All of predictive-spliner's numpy/scipy/sklearn/matplotlib usage is
+    already covered by the branch's existing pinned set -- no version
+    conflicts found. ccma is the only outstanding gap (see above).
+  -->
 
 
-  <!-- Author tags are optional, multiple are allowed, one per tag -->
-  <!-- Authors do not have to be maintainers, but could be -->
-  <!-- Example: -->
-  <!-- <author email="jane.doe@example.com">Jane Doe</author> -->
+  <!--
+    NOTE: dynamic_reconfigure (ROS1) has no ROS2 package dependency here by
+    design -- Step 4 replaces it with native rclpy parameters
+    (declare_parameter + add_on_set_parameters_callback), so no
+    dynamic_reconfigure-equivalent exec_depend is needed.
+  -->
 
+  <test_depend>ament_lint_auto</test_depend>
+  <test_depend>ament_lint_common</test_depend>
 
-  <!-- The *depend tags are used to specify dependencies -->
-  <!-- Dependencies can be catkin packages or system dependencies -->
-  <!-- Examples: -->
-  <!-- Use depend as a shortcut for packages that are both build and exec dependencies -->
-  <!--   <depend>roscpp</depend> -->
-  <!--   Note that this is equivalent to the following: -->
-  <!--   <build_depend>roscpp</build_depend> -->
-  <!--   <exec_depend>roscpp</exec_depend> -->
-  <!-- Use build_depend for packages you need at compile time: -->
-<build_depend>message_generation</build_depend>
-  <!-- Use build_export_depend for packages you need in order to build against this package: -->
-  <!--   <build_export_depend>message_generation</build_export_depend> -->
-  <!-- Use buildtool_depend for build tool packages: -->
-  <!--   <buildtool_depend>catkin</buildtool_depend> -->
-  <!-- Use exec_depend for packages you need at runtime: -->
- <exec_depend>message_runtime</exec_depend>
-  <!-- Use test_depend for packages you need only for testing: -->
-  <!--   <test_depend>gtest</test_depend> -->
-  <!-- Use doc_depend for packages you need only for building documentation: -->
-  <!--   <doc_depend>doxygen</doc_depend> -->
-<buildtool_depend>catkin</buildtool_depend>
-<build_depend>roscpp</build_depend>
-<build_depend>rospy</build_depend>
-<build_depend>std_msgs</build_depend>
-<build_depend>dynamic_reconfigure</build_depend>
-<build_export_depend>roscpp</build_export_depend>
-<build_export_depend>rospy</build_export_depend>
-<build_export_depend>std_msgs</build_export_depend>
-<build_export_depend>dynamic_reconfigure</build_export_depend>
-<exec_depend>roscpp</exec_depend>
-<exec_depend>rospy</exec_depend>
-<exec_depend>std_msgs</exec_depend>
-<exec_depend>dynamic_reconfigure</exec_depend>
-
-
-  <!-- The export tag contains other, unspecified, tags -->
   <export>
-    <!-- Other tools can request additional information be placed here -->
-
+    <build_type>ament_cmake</build_type>
   </export>
 </package>
