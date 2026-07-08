@@ -3,11 +3,12 @@
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy, DurabilityPolicy
+from rcl_interfaces.msg import SetParametersResult
 
 import numpy as np
-from std_msgs.msg import Header, Bool, Float32, String
+from std_msgs.msg import Header, Bool, String
 from nav_msgs.msg import Odometry
-from f110_msgs.msg import ObstacleArray, WpntArray, Wpnt, Obstacle, OpponentTrajectory
+from f110_msgs.msg import ObstacleArray, WpntArray, Obstacle, OpponentTrajectory
 from visualization_msgs.msg import Marker, MarkerArray
 
 # Use the direct in-process class instead of the ROS service
@@ -71,6 +72,7 @@ class CollisionPredictor(Node):
         self.declare_parameter('max_expire_counter', self.max_expire_counter)
         self.declare_parameter('speed_offset', self.speed_offset)
         self._load_parameters()
+        self.add_on_set_parameters_callback(self._on_parameter_update)
 
         self.expire_counter = 0
 
@@ -137,6 +139,16 @@ class CollisionPredictor(Node):
         self.min_a = float(self.get_parameter('min_a').value)
         self.max_expire_counter = int(self.get_parameter('max_expire_counter').value)
         self.speed_offset = float(self.get_parameter('speed_offset').value)
+
+    def _on_parameter_update(self, _params):
+        self._load_parameters()
+        self.get_logger().info(
+            f"[Coll. Pred.] Updated params: steps={self.time_steps}, dt={self.dt}, "
+            f"front={self.save_distance_front}, back={self.save_distance_back}, "
+            f"max_v={self.max_v}, min_v={self.min_v}, max_a={self.max_a}, "
+            f"min_a={self.min_a}, expire={self.max_expire_counter}, speed_offset={self.speed_offset}"
+        )
+        return SetParametersResult(successful=True)
 
     def _now_header(self):
         return Header(stamp=self.get_clock().now().to_msg(), frame_id="map")
