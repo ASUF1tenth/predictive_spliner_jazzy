@@ -1,0 +1,22 @@
+
+<launch>
+
+   <node pkg="predictive_spliner" exec="collision_prediction.py" name="collision_predictor" output="screen">
+    </node>
+
+    <node pkg="predictive_spliner" exec="opponent_trajectory.py" name="opponent_trajectory" output="screen">
+    </node>
+
+    <node pkg="predictive_spliner" exec="predictor_opponent_trajectory.py" name="predictor_opponent_trajectory" output="screen">
+    </node>
+
+    <node pkg="predictive_spliner" exec="gaussian_process_opp_traj.py" name="gaussian_process_opp_traj" output="screen">
+    </node>
+
+    <node pkg="predictive_spliner" exec="sqp_avoidance_node.py" name="sqp_avoidance_node" output="screen">
+    </node>
+
+    <node pkg="predictive_spliner" exec="update_waypoints.py" name="waypoint_updater" output="screen">
+    </node>
+
+</launch>
