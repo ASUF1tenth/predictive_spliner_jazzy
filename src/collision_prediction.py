@@ -3,7 +3,7 @@
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy, DurabilityPolicy
-from rcl_interfaces.msg import SetParametersResult
+from rcl_interfaces.msg import SetParametersResult, ParameterDescriptor, FloatingPointRange, IntegerRange
 
 import numpy as np
 from std_msgs.msg import Header, Bool, String
@@ -50,27 +50,47 @@ class CollisionPredictor(Node):
 
         self.speed_offset = 0.0
 
-        self.time_steps = 200
+        # NOTE: n_time_steps, save_distance_back, and max_a below were
+        # 200/0.4/5.5 in the version this was ported from -- those are
+        # dyn_collision_tuner.cfg's rospy.get_param() *fallback strings* in
+        # the ROS1 dyn_param_cb, which had drifted from the .cfg's actual
+        # declared defaults (400/0.6/7.0). In ROS1 that fallback only ever
+        # fired if the dynamic_reconfigure server hadn't published yet, so
+        # in practice the stack always ran on the .cfg's real values. Using
+        # the .cfg here, same as every other node's parameter defaults.
+        self.time_steps = 400
         self.dt = 0.02
         self.save_distance_front = 0.6
-        self.save_distance_back = 0.4
+        self.save_distance_back = 0.6
         self.max_v = 10.0
         self.min_v = 0.0
-        self.max_a = 5.5
+        self.max_a = 7.0
         self.min_a = 5.0
         self.max_expire_counter = 10
 
-        # ROS2 parameters (Static loading only for Step 3)
-        self.declare_parameter('n_time_steps', self.time_steps)
-        self.declare_parameter('dt', self.dt)
-        self.declare_parameter('save_distance_front', self.save_distance_front)
-        self.declare_parameter('save_distance_back', self.save_distance_back)
-        self.declare_parameter('max_v', self.max_v)
-        self.declare_parameter('min_v', self.min_v)
-        self.declare_parameter('max_a', self.max_a)
-        self.declare_parameter('min_a', self.min_a)
-        self.declare_parameter('max_expire_counter', self.max_expire_counter)
-        self.declare_parameter('speed_offset', self.speed_offset)
+        # ROS2 parameters, with range bounds matching dyn_collision_tuner.cfg
+        # so `ros2 param set`/rqt enforce the same limits the old
+        # dynamic_reconfigure GUI did (Step 4: full runtime tuning support).
+        self.declare_parameter('n_time_steps', self.time_steps, ParameterDescriptor(
+            integer_range=[IntegerRange(from_value=10, to_value=500, step=1)]))
+        self.declare_parameter('dt', self.dt, ParameterDescriptor(
+            floating_point_range=[FloatingPointRange(from_value=0.01, to_value=0.1, step=0.0)]))
+        self.declare_parameter('save_distance_front', self.save_distance_front, ParameterDescriptor(
+            floating_point_range=[FloatingPointRange(from_value=0.1, to_value=1.0, step=0.0)]))
+        self.declare_parameter('save_distance_back', self.save_distance_back, ParameterDescriptor(
+            floating_point_range=[FloatingPointRange(from_value=0.1, to_value=1.0, step=0.0)]))
+        self.declare_parameter('max_v', self.max_v, ParameterDescriptor(
+            floating_point_range=[FloatingPointRange(from_value=5.0, to_value=15.0, step=0.0)]))
+        self.declare_parameter('min_v', self.min_v, ParameterDescriptor(
+            floating_point_range=[FloatingPointRange(from_value=0.0, to_value=5.0, step=0.0)]))
+        self.declare_parameter('max_a', self.max_a, ParameterDescriptor(
+            floating_point_range=[FloatingPointRange(from_value=4.0, to_value=20.0, step=0.0)]))
+        self.declare_parameter('min_a', self.min_a, ParameterDescriptor(
+            floating_point_range=[FloatingPointRange(from_value=1.0, to_value=7.0, step=0.0)]))
+        self.declare_parameter('max_expire_counter', self.max_expire_counter, ParameterDescriptor(
+            integer_range=[IntegerRange(from_value=0, to_value=20, step=1)]))
+        self.declare_parameter('speed_offset', self.speed_offset, ParameterDescriptor(
+            floating_point_range=[FloatingPointRange(from_value=-1.0, to_value=1.0, step=0.0)]))
         self._load_parameters()
         self.add_on_set_parameters_callback(self._on_parameter_update)
 

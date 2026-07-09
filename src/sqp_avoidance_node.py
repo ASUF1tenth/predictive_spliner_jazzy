@@ -6,7 +6,7 @@ import numpy as np
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import QoSProfile
-from rcl_interfaces.msg import SetParametersResult, ParameterDescriptor, FloatingPointRange
+from rcl_interfaces.msg import SetParametersResult, ParameterDescriptor, FloatingPointRange, IntegerRange
 
 from nav_msgs.msg import Odometry
 from f110_msgs.msg import Wpnt, WpntArray, Obstacle, ObstacleArray, OTWpntArray, OpponentTrajectory
@@ -69,13 +69,23 @@ class SQPAvoidance(Node):
         self.declare_parameter('measure', False)
         self.measure = self.get_parameter('measure').value
 
-        self.declare_parameter('evasion_dist', 0.35)
-        self.declare_parameter('obs_traj_tresh', 1.5)
-        self.declare_parameter('spline_bound_mindist', 0.20)
-        self.declare_parameter('lookahead_dist', 15.0)
-        self.declare_parameter('avoidance_resolution', 30)
-        self.declare_parameter('back_to_raceline_before', 6.0)
-        self.declare_parameter('back_to_raceline_after', 8.0)
+        # Range bounds matching dyn_sqp_tuner.cfg so `ros2 param set`/rqt
+        # enforce the same limits the old dynamic_reconfigure GUI did
+        # (Step 4: full runtime tuning support).
+        self.declare_parameter('evasion_dist', 0.35, ParameterDescriptor(
+            floating_point_range=[FloatingPointRange(from_value=0.0, to_value=1.25, step=0.0)]))
+        self.declare_parameter('obs_traj_tresh', 1.5, ParameterDescriptor(
+            floating_point_range=[FloatingPointRange(from_value=0.1, to_value=2.0, step=0.0)]))
+        self.declare_parameter('spline_bound_mindist', 0.20, ParameterDescriptor(
+            floating_point_range=[FloatingPointRange(from_value=0.05, to_value=1.0, step=0.0)]))
+        self.declare_parameter('lookahead_dist', 15.0, ParameterDescriptor(
+            floating_point_range=[FloatingPointRange(from_value=1.0, to_value=50.0, step=0.0)]))
+        self.declare_parameter('avoidance_resolution', 30, ParameterDescriptor(
+            integer_range=[IntegerRange(from_value=10, to_value=100, step=1)]))
+        self.declare_parameter('back_to_raceline_before', 6.0, ParameterDescriptor(
+            floating_point_range=[FloatingPointRange(from_value=0.5, to_value=10.0, step=0.0)]))
+        self.declare_parameter('back_to_raceline_after', 8.0, ParameterDescriptor(
+            floating_point_range=[FloatingPointRange(from_value=0.5, to_value=10.0, step=0.0)]))
         self.declare_parameter('avoid_static_obs', False)
 
         self.evasion_dist = self.get_parameter('evasion_dist').value
