@@ -62,6 +62,7 @@ class SQPAvoidance(Node):
         self.global_traj_kappas = None
 
         self.global_waypoints = None
+        self.global_waypoints_psi = None
         self.converter = None
 
         # ---- ROS2 parameters ----
@@ -158,6 +159,7 @@ class SQPAvoidance(Node):
 
     def gb_cb(self, msg: WpntArray):
         self.global_waypoints = np.array([[wpnt.x_m, wpnt.y_m] for wpnt in msg.wpnts])
+        self.global_waypoints_psi = np.array([wpnt.psi_rad for wpnt in msg.wpnts])
 
     def scaled_wpnts_cb(self, msg: WpntArray):
         self.scaled_wpnts = np.array([[wpnt.s_m, wpnt.d_m] for wpnt in msg.wpnts])
@@ -194,7 +196,7 @@ class SQPAvoidance(Node):
 
         # Initialize lazy configuration instance safe in callback timeline
         if self.converter is None:
-            self.converter = FrenetConverter(self.global_waypoints[:, 0], self.global_waypoints[:, 1])
+            self.converter = FrenetConverter(self.global_waypoints[:, 0], self.global_waypoints[:, 1], self.global_waypoints_psi)
             self.get_logger().info("[Spliner] initialized FrenetConverter object successfully.")
 
         start_time = time.perf_counter()

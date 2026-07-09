@@ -176,7 +176,8 @@ class OpponentTrajectoryNode(Node):
 
     def _initialize_converter(self) -> FrenetConverter:
         """Initialize the FrenetConverter object (runs once, from glb_wpnts_cb)."""
-        converter = FrenetConverter(self.waypoints[:, 0], self.waypoints[:, 1])
+        waypoints_psi = np.array([wpnt.psi_rad for wpnt in self.glb_wpnts.wpnts])
+        converter = FrenetConverter(self.waypoints[:, 0], self.waypoints[:, 1], waypoints_psi)
         self.get_logger().info("[Tracking] initialized FrenetConverter object")
         return converter
 

@@ -42,23 +42,21 @@ from frenet_conversion.frenet_converter import FrenetConverter
 
 class GaussianProcessOppTraj(Node):
     """
-    NOTE (node-name collision -- flagging, not silently resolving):
-    The ROS1 source called `rospy.init_node('gaussian_process_opp_traj',
-    anonymous=True)`. A *different*, already-converted node script in this
-    same package -- gaussian_process_opp_traj.py -- also registers itself as
-    'gaussian_process_opp_traj' (and happens to reuse the same class name).
-    rclpy has no equivalent of ROS1's `anonymous=True`, which used to
-    auto-suffix the runtime node name specifically to dodge this kind of
-    collision. Launching both node scripts in the same ROS2 graph without an
-    explicit remap (e.g. `--ros-args -r __node:=predictor_opponent_trajectory`
-    on one of them) will fail. Left as a literal, faithful port of this
-    file's own ROS1 name here -- flagging for the team to resolve (rename one
-    node, or remap at launch) at Step 5/integration time rather than picking
-    a new name unilaterally.
+    Predicts how the opponent will rejoin its trajectory while it's off the
+    predicted line (complementary to gaussian_process_opp_traj.py, which
+    handles the on-trajectory case).
+
+    NOTE (node-name collision -- now resolved): the ROS1 source called
+    `rospy.init_node('gaussian_process_opp_traj', anonymous=True)`, an exact
+    copy-paste of the *other* GP node's name (gaussian_process_opp_traj.py).
+    rclpy has no equivalent of ROS1's `anonymous=True`, so two nodes
+    registering the same name in the same namespace is a real runtime
+    conflict when both run concurrently (which they do). Renamed to
+    'predictor_opponent_trajectory' to match what this node actually is.
     """
 
     def __init__(self):
-        super().__init__('gaussian_process_opp_traj')
+        super().__init__('predictor_opponent_trajectory')
 
         self.qos = QoSProfile(
             depth=10,
@@ -177,7 +175,8 @@ class GaussianProcessOppTraj(Node):
         """Initialize the FrenetConverter object"""
 
         # Initialize the FrenetConverter object
-        converter = FrenetConverter(self.waypoints[:, 0], self.waypoints[:, 1])
+        waypoints_psi = np.array([wpnt.psi_rad for wpnt in self.glb_wpnts.wpnts])
+        converter = FrenetConverter(self.waypoints[:, 0], self.waypoints[:, 1], waypoints_psi)
         self.get_logger().info("[Tracking] initialized FrenetConverter object")
 
         return converter

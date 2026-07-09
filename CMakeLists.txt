@@ -61,8 +61,6 @@ rosidl_generate_interfaces(${PROJECT_NAME}
 # --------------------------------------------------------------------------
 install(PROGRAMS
   src/collision_prediction.py
-  src/dynamic_collision_server.py
-  src/dynamic_sqp_server.py
   src/gaussian_process_opp_traj.py
   src/opponent_trajectory.py
   src/predictor_opponent_trajectory.py
